@@ -342,10 +342,12 @@ details.mail pre{white-space:pre-wrap;background:#F6F3EE;border-radius:8px;paddi
 .pop-h b{font-size:16px}
 .pop-x{width:44px;height:44px;border:1px solid #CBD5DF;border-radius:999px;background:#fff;font-size:22px;line-height:1;color:#3B4651;cursor:pointer}
 .pop-f{position:sticky;bottom:0;background:#fff;display:flex;gap:8px;margin-top:12px;padding:10px 0 14px;border-top:1px solid #E3E8ED;z-index:1}
-.pop-f .abtn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:50px;text-decoration:none;font-size:15px;font-weight:700;line-height:1.25;text-align:center}
-.pop-f .abtn.pri{flex:1}
-.pop-f .abtn:not(.pri){flex:0 0 92px}
-.pop-f .abtn small{font-size:11px;font-weight:400;opacity:.85}
+.pop-f .abtn{flex:1;justify-content:center;min-height:48px;font-weight:700;padding:6px 4px;font-size:13px;text-align:center;line-height:1.25}
+.pop .acard{margin:0 0 10px;box-shadow:none;border:0;padding:0}
+.pop .acard h2{margin-top:4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(104px + env(safe-area-inset-bottom));width:calc(100% - 32px);max-width:440px;background:#1F3A57;color:#fff;border-radius:10px;padding:12px 14px;font-size:14px;font-weight:700;z-index:40;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:toastout 4s forwards}
+@keyframes toastout{0%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
+.pop .acard+.acard{border-top:1px solid #E3E8ED;border-radius:0;padding-top:12px}
 .fm-t .fst{font-weight:700;color:#23456A}
 .fm-t.k-in .fst{color:#1E7A43}
 .fm-t.k-rq .fst{color:#9A6200}
@@ -735,7 +737,9 @@ function render(){
   else{const shop=shopOf(h[0]);if(!shop){location.replace('#/gyuki/yoyaku');return;}S.shop=shop.id;
     if(h[1]==='kanri')body=adminPage(shop,h[2]||'today',h[3]);else body=custPage(shop);}
   const keep={};document.querySelectorAll('[data-keep]').forEach(e=>{keep[e.dataset.keep]=e.scrollLeft;});
+  const op=document.querySelector('.pop[data-pop]'),opk=op&&[op.dataset.pop,op.scrollTop];
   document.getElementById('app').innerHTML=topbar(h)+body;
+  const np=document.querySelector('.pop[data-pop]');if(np&&opk&&np.dataset.pop===opk[0])np.scrollTop=opk[1];
   document.querySelectorAll('[data-keep]').forEach(e=>{if(keep[e.dataset.keep]!=null)e.scrollLeft=keep[e.dataset.keep];else{const on=e.querySelector('.on');if(on)e.scrollLeft=Math.max(0,on.offsetLeft-e.clientWidth/2+on.offsetWidth/2);}});
 }
 
@@ -1042,6 +1046,8 @@ function cancelPage(tok){
 }
 
 /* ---------- オーナーの管理画面 ---------- */
+function popDone(shop,r,msg){const a=ad(shop);if(!a.pop)return;popReset(shop);a.pop=null;a.popMsg=r.name+' 様：'+msg;}
+function popReset(shop){const a=ad(shop);a.moveTo=null;a.moveWarn=null;a.ask=null;a.declineAsk=null;}
 function toWarn(){const w=document.querySelector('.warnbox');if(w)w.scrollIntoView({block:'center'});}
 function ad(shop){if(!UI.ad[shop.id])UI.ad[shop.id]={day:null,ask:null,move:null,declineFor:null};return UI.ad[shop.id];}
 /* お店の管理画面：レストランボードと同じ並び（上に店名と「予約登録」、日付の送り「< ● 日付 >」、下にタブ） */
@@ -1066,6 +1072,7 @@ function adminPage(shop,page,id){
   else if(page==='make')x+=admMake(shop);
   else if(page==='settings'||page==='url')x+=admUrl(shop)+admSettings(shop);
   if(page==='schedule'&&ad(shop).pop)x+=resPop(shop,ad(shop).pop);
+  if(ad(shop).popMsg){if(page==='schedule')x+='<div class="toast" role="status">'+esc(ad(shop).popMsg)+'</div>';ad(shop).popMsg=null;}
   if(page!=='res'&&page!=='new')x+='<nav class="tabbar">'+tabs.map(t=>'<a href="#/'+shop.id+'/kanri/'+t[0]+'" class="'+(page===t[0]||(page==='res'&&t[0]==='list')?'on':'')+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+TABICON[t[0]]+'</svg><span>'+t[1]+'</span>'+(t[0]==='stop'&&rq?'<i class="bd" aria-label="確かめ待ち'+rq+'件">'+rq+'</i>':'')+'</a>').join('')+'</nav>';
   return x+'</div>';
 }
@@ -1132,7 +1139,7 @@ function admSchedule(shop){
   let x='<div class="acard">'+timetable(shop,day);
   const rs=shop.stops.filter(st=>st.kind==='range'&&st.date===day);
   if(rs.length||todayStopped(shop,day))x+='<div class="note" style="margin-top:6px">この日のネットの受付を止めている所：'+(todayStopped(shop,day)?'今日のネット受付（全部）':'')+rs.map(st=>(st.from?st.from+'〜'+st.to+'の受付':'一日')+'（'+(st.seat_type_id?esc(typeOf(shop,st.seat_type_id).name):'全部の席')+'）').join('、')+'</div>';
-  x+='<div class="legend2"><span class="lg wait">来店待ち</span><span class="lg in">来店済み</span><span class="lg out">退店後</span><span class="lg rq">確かめ待ち</span><span class="lg nowk">今の時刻</span></div><div class="note">帯を押すと予約の中身が出ます（×で閉じる）。表は横に動かせます。いちばん上の「席未定」は、まだ席を決めていない予約です。</div></div>';
+  x+='<div class="legend2"><span class="lg wait">来店待ち</span><span class="lg in">来店済み</span><span class="lg out">退店後</span><span class="lg rq">確かめ待ち</span><span class="lg nowk">今の時刻</span></div><div class="note">帯を押すと予約詳細が出て、来店・キャンセル・テーブルの変更もその中でできます（×で閉じる）。表は横に動かせます。いちばん上の「席未定」は、まだ席を決めていない予約です。</div></div>';
   return x+floorMap(shop,day);
 }
 // 席の配置図（スケジュールの下）。席ごとに、今いるお客様か次に来るお客様（今日）／この日のいちばん早い予約（ほかの日）を出し、その後の予約は「次」に出す
@@ -1156,7 +1163,7 @@ function floorMap(shop,day){
   x+='<div class="legend2"><span class="lg wait">来店待ち</span><span class="lg in">来店済み</span><span class="lg rq">確かめ待ち</span><span class="lg emp">空き</span></div>';
   if(loose.length)x+='<div class="note">席未定：'+loose.map(r=>r.start+' '+esc(r.name)+' 様 '+(r.party||'')+'名').join('、')+'</div>';
   if(rest.length)x+='<div class="note">配置図にまだ無い席：'+rest.map(t=>esc(tableName(shop,t.id))).join('、')+'</div>';
-  x+='<div class="note">'+(isToday?'席ごとに、今いるお客様か、次に来るお客様を出します（帰られた予約は出しません）。':'席ごとに、この日のいちばん早い予約を出します。')+'その後にも予約がある時は「次」に出します。席を押すと予約の中身が出ます（×で閉じる）。</div></div>';
+  x+='<div class="note">'+(isToday?'席ごとに、今いるお客様か、次に来るお客様を出します（帰られた予約は出しません）。':'席ごとに、この日のいちばん早い予約を出します。')+'その後にも予約がある時は「次」に出します。席を押すと予約詳細が出て、来店・キャンセル・テーブルの変更もその中でできます（×で閉じる）。</div></div>';
   return x;
 }
 function timetable(shop,day){
@@ -1203,18 +1210,21 @@ function resInfo(shop,r){
   x+='<tr><th>予約経路</th><td>'+SRC[r.source]+'</td></tr><tr><th>予約番号</th><td>'+r.code+'</td></tr>'+(r.email?'<tr><th>メール</th><td>'+esc(r.email)+'</td></tr>':'')+'</table>';
   return x;
 }
-// ポップアップ（スケジュールの帯・席の配置図から）。×か外を押すと閉じる
+// ポップアップ（スケジュールの帯・席の配置図から）。予約詳細を丸ごと出し、来店・キャンセル・テーブル変更もここでできる。×か外を押すと閉じる
 function resPop(shop,id){
   const r=shop.res.find(x=>x.id===id);if(!r)return '';
-  return '<div class="pop-bg" data-act="popclose"><div class="pop" data-act="noop" role="dialog" aria-modal="true" aria-label="予約の中身"><div class="pop-h"><b>予約の中身</b><button class="pop-x" data-act="popclose" aria-label="閉じる">×</button></div>'+resInfo(shop,r)+'<div class="pop-f"><button class="abtn" data-act="popclose">閉じる</button><a class="abtn pri" href="#/'+shop.id+'/kanri/res/'+r.id+'" data-act="popgo">予約詳細を開く<small>来店・キャンセルなど</small></a></div></div></div>';
+  const b=resBody(shop,r);
+  return '<div class="pop-bg" data-act="popclose"><div class="pop" data-act="noop" data-pop="'+r.id+'" role="dialog" aria-modal="true" aria-label="予約詳細"><div class="pop-h"><b>予約詳細</b><button class="pop-x" data-act="popclose" aria-label="閉じる">×</button></div>'+b.x+'<div class="pop-f">'+(b.bb||'<button class="abtn" data-act="popclose">閉じる</button>')+'</div></div></div>';
 }
 function admRes(shop,id){
   const r=shop.res.find(x=>x.id===id);if(!r)return '<div class="acard">予約が見つかりません。</div>';
-  const s=shop.s,a=ad(shop),n=nowM(),st=stOf(shop,r);
-  const digits=(r.phone||'').replace(/[^0-9]/g,'');
-  const past=digits?shop.res.filter(x=>x.id!==r.id&&(x.phone||'').replace(/[^0-9]/g,'')===digits&&x.visit==='arrived'&&x.date<=r.date).sort(sortRes):[];
-  let x='<div class="dhead"><a class="abtn" href="#/'+shop.id+'/kanri/list" data-act="aday-go" data-v="'+r.date+'">‹ 予約リスト</a><b>予約詳細</b><span></span></div>';
-  x+='<div class="acard">'+resInfo(shop,r);
+  const b=resBody(shop,r);
+  return '<div class="dhead"><a class="abtn" href="#/'+shop.id+'/kanri/list" data-act="aday-go" data-v="'+r.date+'">‹ 予約リスト</a><b>予約詳細</b><span></span></div>'+b.x+(b.bb?'<div class="abar">'+b.bb+'</div>':'');
+}
+// 予約詳細の中身と下のボタン。予約詳細のページと、スケジュールのポップアップで同じ物を使う
+function resBody(shop,r){
+  const s=shop.s,a=ad(shop),n=nowM();
+  let x='<div class="acard">'+resInfo(shop,r);
   if(r.decline_reason&&r.status==='declined')x+='<div class="note">お断りの理由：'+esc(r.decline_reason)+'</div>';
   x+='<div class="note" style="text-align:right">受付日：'+jpDateY(new Date(r.created_at+9*3600e3).toISOString().slice(0,10))+'</div></div>';
   if(ACTIVE.includes(r.status)&&s.count_mode==='seat'){
@@ -1242,8 +1252,7 @@ function admRes(shop,id){
       else bb+='<button class="abtn" data-act="undo" data-id="'+r.id+'">元に戻す</button>';
     }
   }
-  if(bb)x+='<div class="abar">'+bb+'</div>';
-  return x;
+  return {x,bb};
 }
 function nw(shop){if(!UI.nw[shop.id])UI.nw[shop.id]={step:1,source:'phone',date:nowM().date,time:null,party:2,kidsA:0,kidsB:0,table:'',name:'',phone:'',notes:'',courseId:'',dur:null,arrived:false,courses:{},cart:{},band:null,warn:'',done:null,err:''};return UI.nw[shop.id];}
 // 予約登録（レストランボードと同じ3段：日時・人数選択 → テーブル選択 → 詳細入力）
@@ -1499,9 +1508,8 @@ const ACT={
   month(el,shop){cu(shop).month=el.dataset.v;render();},
   calview(el,shop){const u=cu(shop);u.cal=el.dataset.v==='month';if(u.cal&&!u.month)u.month=(u.date||nowM().date).slice(0,7);render();},
   calmon(el,shop){const u=cu(shop);const p=(u.month||nowM().date.slice(0,7)).split('-').map(Number);const d=new Date(p[0],p[1]-1+(+el.dataset.d),1);u.month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();},
-  respop(el,shop){ad(shop).pop=el.dataset.id;render();},
-  popclose(el,shop){ad(shop).pop=null;render();},
-  popgo(el,shop){ad(shop).pop=null;},
+  respop(el,shop){popReset(shop);ad(shop).pop=el.dataset.id;render();},
+  popclose(el,shop){popReset(shop);ad(shop).pop=null;render();},
   noop(){},
   date(el,shop){const u=cu(shop);u.date=el.dataset.v;u.time=null;u.typeId=null;u.cart={};u.flash='';render();},
   time(el,shop){const u=cu(shop);u.time=+el.dataset.v;u.typeId=null;u.cart={};u.flash='';render();},
@@ -1524,24 +1532,24 @@ const ACT={
   'custcancel-no'(){UI.ad.cancelAsk=null;render();},
   'custcancel-yes'(el){const f=findByToken(el.dataset.v);if(f){const shop=shopOf(f.shopId);if(canCustomerCancel(shop,f.r)){f.r.status='cancelled_customer';save();}}UI.ad.cancelAsk=null;render();},
   todaystop(el,shop){const d=nowM().date;if(todayStopped(shop,d))shop.stops=shop.stops.filter(x=>!(x.kind==='today'&&x.date===d));else shop.stops.push({id:uid(),kind:'today',date:d});save();render();},
-  visit(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.visit=el.dataset.v;if(r.visit==='no_show'&&shop.s.count_mode!=='item')r.freed_at=ceil5(nowM().min);save();render();},
-  free(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.freed_at=ceil5(nowM().min);save();render();},
-  undo(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);if(r.freed_at!=null&&r.visit==='arrived')r.freed_at=null;else{r.visit=null;r.freed_at=null;}save();render();},
-  confirm(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.status='confirmed';save();render();},
+  visit(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.visit=el.dataset.v;if(r.visit==='no_show'&&shop.s.count_mode!=='item')r.freed_at=ceil5(nowM().min);popDone(shop,r,r.visit==='arrived'?'来店にしました':'来なかったにしました');save();render();},
+  free(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.freed_at=ceil5(nowM().min);popDone(shop,r,'席が空いたにしました');save();render();},
+  undo(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);if(r.freed_at!=null&&r.visit==='arrived')r.freed_at=null;else{r.visit=null;r.freed_at=null;}popDone(shop,r,'元に戻しました');save();render();},
+  confirm(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.status='confirmed';popDone(shop,r,'確定しました');save();render();},
   declineask(el,shop){ad(shop).declineAsk=el.dataset.id;render();toWarn();},
   declineno(el,shop){ad(shop).declineAsk=null;render();},
-  decline(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.status='declined';r.decline_reason=ad(shop).declineReason||'満席のため';ad(shop).declineAsk=null;save();render();},
+  decline(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.status='declined';r.decline_reason=ad(shop).declineReason||'満席のため';ad(shop).declineAsk=null;popDone(shop,r,'お断りしました');save();render();},
   aday(el,shop){const a=ad(shop);const v=+el.dataset.v;a.day=v===0?nowM().date:addDays(a.day||nowM().date,v);render();},
   'aday-go'(el,shop){ad(shop).day=el.dataset.v;},
   mday(el,shop){const a=ad(shop);a.mday=addDays(makeDay(shop),+el.dataset.v);render();},
   move(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);const a=ad(shop);const to=a.moveTo||r.table_id;if(to===r.table_id){render();return;}
     const ok=freeTables(shop,r.date,toMin(r.start),r.party,{web:false,exclude:r.id}).some(f=>f.tb.id===to);
-    if(!ok){a.moveWarn=r.id;a.moveTarget=to;render();return;}r.table_id=to;a.moveTo=null;save();render();},
-  'move-force'(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);const a=ad(shop);r.table_id=a.moveTarget;r.over_limit=true;a.moveWarn=null;a.moveTo=null;save();render();},
+    if(!ok){a.moveWarn=r.id;a.moveTarget=to;render();return;}r.table_id=to;a.moveTo=null;popDone(shop,r,tableName(shop,to)+'に移しました');save();render();},
+  'move-force'(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);const a=ad(shop);r.table_id=a.moveTarget;r.over_limit=true;a.moveWarn=null;a.moveTo=null;popDone(shop,r,tableName(shop,r.table_id)+'に移しました');save();render();},
   'move-no'(el,shop){ad(shop).moveWarn=null;render();},
   shopcancel(el,shop){ad(shop).ask=el.dataset.id;render();toWarn();},
   'shopcancel-no'(el,shop){ad(shop).ask=null;render();},
-  'shopcancel-yes'(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.status='cancelled_shop';ad(shop).ask=null;save();render();},
+  'shopcancel-yes'(el,shop){const r=shop.res.find(x=>x.id===el.dataset.id);r.status='cancelled_shop';ad(shop).ask=null;popDone(shop,r,'予約を取り消しました');save();render();},
   nwcart(el,shop){const v=nw(shop);v.warn='';v.done=null;const id=el.dataset.id;v.cart[id]=Math.max(0,(v.cart[id]||0)+(+el.dataset.d));render();},
   nwcourse(el,shop){const v=nw(shop);v.warn='';v.done=null;const id=el.dataset.id;v.courses[id]=Math.max(0,(v.courses[id]||0)+(+el.dataset.d));render();},
   nwsave(el,shop){saveNew(shop,el.dataset.force==='1');},
@@ -1587,7 +1595,7 @@ document.addEventListener('click',e=>{
   if(el.tagName==='BUTTON'||el.dataset.nonav!=null)e.preventDefault();
   fn(el,shopOf(S.shop));
 });
-document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!S.shop)return;const a=UI.ad[S.shop];if(a&&a.pop){a.pop=null;render();}});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!S.shop)return;const a=UI.ad[S.shop];if(a&&a.pop){const sh=shopOf(S.shop);if(sh)popReset(sh);a.pop=null;render();}});
 window.addEventListener('hashchange',()=>{UI.ad.cancelAsk=null;render();window.scrollTo(0,0);});
 load();render();
 </script>
